@@ -85,7 +85,59 @@ function wrapEmailLayout(title: string, bodyHtml: string): string {
 </html>`;
 }
 
+const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
+
+function parseEmailFrom(emailFrom: string): { name: string; email: string } {
+  const trimmed = emailFrom.trim();
+  const match = trimmed.match(/^(.*?)<([^>]+)>$/);
+  if (match) {
+    const rawName = match[1].trim().replace(/^["']|["']$/g, '').trim();
+    const email = match[2].trim();
+    return {
+      name: rawName || 'SprintFlow',
+      email,
+    };
+  }
+  return {
+    name: 'SprintFlow',
+    email: trimmed,
+  };
+}
+
+async function sendViaBrevo({ to, subject, html }: SendEmailInput): Promise<void> {
+  if (!env.EMAIL_FROM) {
+    throw new Error('Brevo configuration error: missing environment variable EMAIL_FROM');
+  }
+
+  const sender = parseEmailFrom(env.EMAIL_FROM);
+  const response = await fetch(BREVO_API_URL, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      'api-key': env.BREVO_API_KEY!,
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => '');
+    console.error('[emailService] Brevo API error:', response.status, errorBody);
+    throw new Error(`Brevo API error (${response.status}): ${errorBody || response.statusText}`);
+  }
+}
+
 export async function sendEmail({ to, subject, html }: SendEmailInput): Promise<void> {
+  if (env.BREVO_API_KEY) {
+    await sendViaBrevo({ to, subject, html });
+    return;
+  }
+
   const { transporter, from } = getTransporter();
   await transporter.sendMail({
     from,

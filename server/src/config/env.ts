@@ -23,6 +23,7 @@ const envSchema = z.object({
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
   EMAIL_FROM: optionalString,
+  BREVO_API_KEY: optionalString,
   GEMINI_API_KEY: optionalString,
   DODO_PAYMENTS_ENV: z.enum(['test_mode', 'live_mode']).default('test_mode'),
   DODO_PAYMENTS_API_KEY: optionalString,
